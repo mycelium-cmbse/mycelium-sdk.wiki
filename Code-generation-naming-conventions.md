@@ -1,0 +1,74 @@
+# Code generation naming conventions
+
+`Mycelium.SDK.CodeGenerator` turns names from the UML model into C# and PostgreSQL names. Generation is deterministic: the same model always produces the same names. Never edit generated files; change the model, template or helper and regenerate.
+
+The SQL rules below take effect with the SDK release that ships the packaged schema (`Mycelium.SDK.Sql.schema.sql`).
+
+## General rules
+
+- Modelled names are the source; generation never renames model elements.
+- Names never contain XMI identifiers, timestamps or other non-deterministic parts.
+- Names that clash after conversion make generation fail with an error naming the clashing model elements. The modeller resolves the clash; the generator never adds a silent suffix.
+
+## C#
+
+| Element | Convention | Example |
+|---|---|---|
+| DTO class / interface | Model class name / `I` + name, namespace `Mycelium.SDK.DTO` | `ProjectMember`, `IProjectMember` |
+| POCO class / interface | Model class name / `I` + name, namespace `Mycelium.SDK.POCO` | `ProjectMember`, `IProjectMember` |
+| Enumeration | Model name, namespace `Mycelium.SDK` | `ReviewStatus` |
+| Enumeration literal | Exact XMI spelling and casing | `ChangesRequested` |
+| Property | Model name with first letter capitalised (PascalCase) | `isPartOf` → `IsPartOf` |
+| C# keyword | Escaped with `@` | `class` → `@class` |
+
+- An abstract model class produces an interface only.
+- Generated types that handwritten code extends are `partial`; handwritten code lives outside `AutoGen*` folders.
+- A derived POCO property `Foo` is implemented by a handwritten `private … ComputeFoo()` in `Mycelium.SDK/Poco/`.
+
+## PostgreSQL
+
+All identifiers are unquoted lowercase `snake_case` in the `fabric` schema. Reserved words get the `model_` prefix (`User` → `model_user`). Characters outside `a–z`, `0–9` and `_` become `_`.
+
+### Tables and columns
+
+| Element | Convention | Example |
+|---|---|---|
+| Root table | `thing` with `id`, `class_kind`, `data` | `thing` |
+| Class table | Class name | `functional_project` |
+| Reference column | Property name | `belongs_to` |
+| Link table | `<owner>_<property>`, never the target type | `functional_project_branch_rules` |
+| Link columns | `source_id` (owner's `id`), `target_id` (target's `id`) | `source_id`, `target_id` |
+
+Inheritance is single: each class table has one foreign key on `id` to its parent table.
+
+### Constraints and indexes
+
+Names use only the table they belong to, its own columns and PostgreSQL's suffix. They never include the referenced table or an XMI id.
+
+| Object | Name | Example |
+|---|---|---|
+| Primary key | `<table>_pkey` | `auditable_thing_pkey` |
+| Foreign key | `<table>_<columns>_fkey` | `functional_project_branch_rules_target_id_fkey` |
+| Unique | `<table>_<columns>_key` | `functional_project_policy_key` |
+| Index | `<table>_<columns>_idx` | `review_reviewers_target_id_idx` |
+| Check | `<table>_<column>_check` | `thing_class_kind_check`, `thing_data_check` |
+
+Several columns are joined with `_` in declaration order (`<table>_source_id_target_id_key`).
+
+### Triggers
+
+Trigger names have no table prefix, because a trigger belongs to one table. They start with `t` and an order number, because PostgreSQL runs triggers on the same event in name order:
+
+| Order | Trigger |
+|---|---|
+| `t10` | `track_ownership` |
+| `t20` | `delete_root` |
+| `t30` | `serialize_object` |
+| `t80` | `validate_ownership` |
+| `t90` | `validate_inheritance` |
+
+A table with two ownership relationships adds the relationship column: `t10_track_ownership_belongs_to`, `t10_track_ownership_policy`.
+
+### Long names
+
+PostgreSQL allows at most 63 bytes. Only a longer name is hashed: it is shortened, then `_` and 8 hex characters of the SHA-256 of the full readable name are appended. The hash can be reproduced from the readable name. The current model has no hashed names.
