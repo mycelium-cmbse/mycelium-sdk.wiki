@@ -8,7 +8,7 @@ The SQL rules below take effect with the SDK release that ships the packaged sch
 
 - Modelled names are the source; generation never renames model elements.
 - Names never contain XMI identifiers, timestamps or other non-deterministic parts.
-- Names that clash after conversion make generation fail with an error naming the clashing model elements. The modeller resolves the clash; the generator never adds a silent suffix.
+- If two names become the same after conversion, generation stops with an error naming both model elements. For example, `HTTPConnection` and `HttpConnection` both become `http_connection`. The modeller renames one of them; the generator never adds a silent suffix.
 
 ## C#
 
@@ -22,7 +22,7 @@ The SQL rules below take effect with the SDK release that ships the packaged sch
 | C# keyword | Escaped with `@` | `class` → `@class` |
 
 - An abstract model class produces an interface only.
-- Generated types that handwritten code extends are `partial`; handwritten code lives outside `AutoGen*` folders.
+- Generated classes and interfaces are `partial`, so you can extend them in handwritten files outside the `AutoGen*` folders.
 - A derived POCO property `Foo` is implemented by a handwritten `private … ComputeFoo()` in `Mycelium.SDK/Poco/`.
 
 ## PostgreSQL
@@ -59,16 +59,16 @@ Several columns are joined with `_` in declaration order (`<table>_source_id_tar
 
 Trigger names have no table prefix, because a trigger belongs to one table. They start with `t` and an order number, because PostgreSQL runs triggers on the same event in name order:
 
-| Order | Trigger |
-|---|---|
-| `t10` | `track_ownership` |
-| `t20` | `delete_root` |
-| `t30` | `serialize_object` |
-| `t80` | `validate_ownership` |
-| `t90` | `validate_inheritance` |
+| Order | Trigger name | Purpose |
+|---|---|---|
+| 10 | `t10_track_ownership` | Records a part detached from its owner |
+| 20 | `t20_delete_root` | Deletes the object's root row when a class row is deleted |
+| 30 | `t30_serialize_object` | Locks the object so concurrent writers wait |
+| 80 | `t80_validate_ownership` | At commit: one owner per part, removes orphans |
+| 90 | `t90_validate_inheritance` | At commit: class rows match `class_kind` |
 
 A table with two ownership relationships adds the relationship column: `t10_track_ownership_belongs_to`, `t10_track_ownership_policy`.
 
 ### Long names
 
-PostgreSQL allows at most 63 bytes. Only a longer name is hashed: it is shortened, then `_` and 8 hex characters of the SHA-256 of the full readable name are appended. The hash can be reproduced from the readable name. The current model has no hashed names.
+PostgreSQL allows names of at most 63 bytes. A longer name is cut short and ends with `_` plus an 8-character hash of the full name, e.g. `…_3f9a1c2e`. Anyone can recompute the hash from the full name. The current model has no such names.
