@@ -67,7 +67,7 @@ Trigger names have no table prefix, because a trigger belongs to one table. They
 | 80 | `t80_validate_ownership` | At commit: one owner per part, removes orphans |
 | 90 | `t90_validate_inheritance` | At commit: class rows match `class_kind` |
 
-A table with two ownership relationships adds the relationship column: `t10_track_ownership_belongs_to`, `t10_track_ownership_policy`.
+Ownership triggers for a relationship stored in a column of a class table always end with that column, e.g. `t10_track_ownership_is_part_of` on `project_member`, or `_belongs_to` and `_policy` on `functional_project`. A link table holds only one relationship, so its triggers have no suffix (`t10_track_ownership`). Adding a relationship never renames an existing trigger.
 
 ### Long names
 
